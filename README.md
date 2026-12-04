@@ -69,7 +69,7 @@ pushed. The build fails if the page references an external script or stylesheet.
 
 Manual mode shows the time and weather, the next station and its distance, and the speed. The
 weather text describes the sky on screen; there is no weather simulation behind it. With station
-stops on (**T** or the clock button) the brakes come on five hundred metres before a platform, the
+stops on (**T** or the clock button) the brakes come on eight hundred metres before a platform, the
 train draws up, stands for a minute and pulls away again, whistling ten seconds before it goes; **W**
 still takes over between stations.
 On a touch screen you can drag to look and use the buttons, but changing camera or speed needs a

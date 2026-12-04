@@ -2,7 +2,7 @@
 // and pulls away again. It takes the speed only while a stop is in hand; between stations the throttle
 // works exactly as before.
 
-const APPROACH = 500;   // the brakes come on this far before the stop mark, metres
+const APPROACH = 800;   // the brakes come on this far before the stop mark, metres
 const EASE = 0.62;      // the draw-up runs down along d / APPROACH to this power: the brake is at its firmest
                         // as it comes on and eases away towards the mark, so the engine rolls to a stand
 const PULL = 0.6;       // the weight pulling away again, m/s²
