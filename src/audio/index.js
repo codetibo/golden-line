@@ -112,6 +112,8 @@ export async function create(ctx) {
   return {
     start,
     update(frame) {
+      // A browser may suspend the context under load or after a device change; try to bring it back instead of staying silent.
+      if (audio && audio.state === 'suspended' && !document.hidden) audio.resume().catch(() => {});
       if (!engine || audio.state !== 'running') return;
       try {
         engine.update(frame);

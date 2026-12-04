@@ -1,10 +1,10 @@
 // Keyboard, mouse, touch, and the short on-screen label. Director mode and ?hud=0 show nothing at all.
-const HINT = 'C driver\'s cab · D director · 1–5 cameras · drag to look · W / S speed · T station stops · H photo mode · M sound · ? shows this again';
+const HINT = 'C driver\'s cab · D director · 1–5 cameras · drag to look · W / S speed · T station stops · Q low quality · H photo mode · M sound · ? shows this again';
 const SHOT_KEYS = { Digit1: 'drone', Digit2: 'trackside', Digit3: 'bridge', Digit4: 'interior', Digit5: 'tunnel' };
 const SHOT_NAMES = { drone: '1  Drone', trackside: '2  Trackside', bridge: '3  Viaduct', interior: '4  Window seat', tunnel: '5  Tunnel exit' };
 const CLICK_SLOP = 6;   // pixels a press may wander and still count as a click or a tap
 
-export function createControls({ element, hud, onGesture, onSelect, onCab, onDirector, onMute, onStops, onLook, isDirector, isPhoto, onPhoto, onLeavePhoto }) {
+export function createControls({ element, hud, onGesture, onSelect, onCab, onDirector, onMute, onStops, onQuality, onLook, isDirector, isPhoto, onPhoto, onLeavePhoto }) {
   const held = new Set();
   let dragging = false;
   let dragged = 0;
@@ -51,6 +51,7 @@ export function createControls({ element, hud, onGesture, onSelect, onCab, onDir
     else if (e.key === '?') reveal('Controls', 6, true);
     else if (e.code === 'KeyM') { const muted = onMute(); reveal(muted ? 'Sound off' : 'Sound on', 2); }
     else if (e.code === 'KeyT') { const on = onStops(); reveal(on ? 'Station stops on' : 'Station stops off', 2.5); }
+    else if (e.code === 'KeyQ') { const on = onQuality?.(); reveal(on ? 'Low quality on' : 'Low quality off', 2.5); }
     else if (SHOT_KEYS[e.code]) { onSelect(SHOT_KEYS[e.code]); syncDirector(); reveal(SHOT_NAMES[SHOT_KEYS[e.code]]); }
   });
   addEventListener('keyup', (e) => held.delete(e.code));

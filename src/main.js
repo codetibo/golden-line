@@ -72,8 +72,10 @@ async function boot() {
   const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.5, 14000);
   camera.layers.enable(LAYER.NO_REFLECT);
 
+  // A small escape hatch for slower machines: cap the render resolution at 1x.
+  let lowQuality = params.has('lowres') || params.get('quality') === 'low' || localStorage.getItem('gl-lowq') === '1';
   function resize() {
-    renderer.setPixelRatio(pixelRatioFor(innerWidth, innerHeight));
+    renderer.setPixelRatio(lowQuality ? 1 : pixelRatioFor(innerWidth, innerHeight));
     renderer.setSize(innerWidth, innerHeight);
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
@@ -350,6 +352,7 @@ async function boot() {
     onDirector: () => cameraman.setDirector(camContext(), !cameraman.director),
     onMute: () => audio.toggleMute?.() ?? false,
     onStops: () => stationStop.toggle(),
+    onQuality: () => { lowQuality = !lowQuality; localStorage.setItem('gl-lowq', lowQuality ? '1' : '0'); resize(); return lowQuality; },
     onLook: (dx, dy) => cameraman.addLook(dx, dy),
     isDirector: () => cameraman.director,
     isPhoto: () => hud.photo,

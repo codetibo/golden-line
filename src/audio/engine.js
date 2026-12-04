@@ -18,7 +18,8 @@ const BIAS = -0.012;           // the two master compressors look 6 ms ahead eac
 // How far the audio clock may run ahead of the ride's clock (stalls) or behind it (frames stepped
 // faster than real time).
 const CATCH_UP = 0.035;        // a stalled frame: step straight to the audio clock
-const LOST = 0.25;             // a long freeze: drop what was queued and start again
+const LOST = 2.0;              // a long freeze: drop what was queued and start again. Raised so a slow machine's
+                        // late frames are treated as stalls (requeued) rather than resyncs (dropped), keeping the sound alive
 const RACING = -0.06;          // tools stepping the ride without letting time pass
 
 export function createEngine(audio, { bank, world, consist, output = audio.destination, seed = 7, clock = () => audio.currentTime, record = null, deferImpulses = false }) {
