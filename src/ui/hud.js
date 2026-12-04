@@ -69,6 +69,7 @@ export function createStationFinder({ layout, terrain, track }, trainLength = 12
 
 const ICONS = {
   photo: '<path d="M3.5 8.5h3.2l1.6-2.4h7.4l1.6 2.4h3.2v10h-17z"/><circle cx="12" cy="13.2" r="3.4"/>',
+  stops: '<circle cx="12" cy="12" r="8.2"/><path d="M12 7.2V12l3.3 2"/>',
   on: '<path d="M4 9.5h3.2L12 5.6v12.8l-4.8-3.9H4z"/><path d="M15.2 9.2a4 4 0 0 1 0 5.6"/><path d="M17.6 6.8a7.4 7.4 0 0 1 0 10.4"/>',
   off: '<path d="M4 9.5h3.2L12 5.6v12.8l-4.8-3.9H4z"/><path d="M15.4 9.6l4.8 4.8"/><path d="M20.2 9.6l-4.8 4.8"/>',
 };
@@ -91,11 +92,12 @@ const MARKUP = `
     <div class="gl-gauge"><i></i></div>
   </section>
   <nav class="gl-buttons">
+    <button type="button" class="gl-stops"></button>
     <button type="button" class="gl-photo" aria-label="Photo mode" data-tip="Photo mode · H">${icon('photo')}</button>
     <button type="button" class="gl-sound"></button>
   </nav>`;
 
-export function createHud({ enabled, world, read, inCab, topSpeed, trainLength, sound, onGesture }) {
+export function createHud({ enabled, world, read, inCab, topSpeed, trainLength, sound, stops, onGesture }) {
   if (!enabled) return { update() {}, show() {}, setPhoto() {}, togglePhoto() {}, get photo() { return false; } };
 
   // The way into the cab and out again. It stands apart from the rest of the HUD, which waits a moment
@@ -127,7 +129,7 @@ export function createHud({ enabled, world, read, inCab, topSpeed, trainLength, 
   const $ = (selector) => root.querySelector(selector);
   const el = {
     time: $('.gl-time'), phase: $('.gl-phase'), weather: $('.gl-weather'), name: $('.gl-name'), distance: $('.gl-distance'),
-    approach: $('.gl-approach'), kmh: $('.gl-kmh'), gauge: $('.gl-gauge'), photo: $('.gl-photo'), sound: $('.gl-sound'), sky: $('.gl-sky'),
+    approach: $('.gl-approach'), kmh: $('.gl-kmh'), gauge: $('.gl-gauge'), stops: $('.gl-stops'), photo: $('.gl-photo'), sound: $('.gl-sound'), sky: $('.gl-sky'),
   };
   const nextStation = createStationFinder(world, trainLength);
   const shown = new Map();
@@ -153,6 +155,22 @@ export function createHud({ enabled, world, read, inCab, topSpeed, trainLength, 
       el.sound.setAttribute('aria-label', tip.split(' · ')[0]);
       el.sound.setAttribute('aria-pressed', String(state === 'on'));
       el.sound.disabled = state === 'none';
+    });
+  }
+
+  /**
+   * The clock button: draw up at every platform for a minute, or run straight through. It is a latch, so the
+   * button shows which way it is set rather than what pressing it will do.
+   */
+  function syncStops() {
+    if (!stops) return;
+    const on = !!stops.on();
+    put('stops', on, (v) => {
+      const tip = v ? 'Stop at stations: on · T' : 'Stop at stations · T';
+      el.stops.innerHTML = icon('stops');
+      el.stops.dataset.tip = tip;
+      el.stops.setAttribute('aria-label', v ? 'Stop at stations, on' : 'Stop at stations, off');
+      el.stops.setAttribute('aria-pressed', String(v));
     });
   }
 
@@ -184,6 +202,7 @@ export function createHud({ enabled, world, read, inCab, topSpeed, trainLength, 
     text('kmh', String(kmh));
     put('gauge', (ride.speed / topSpeed).toFixed(3), (v) => el.gauge.style.setProperty('--at', v));
     syncSound();
+    syncStops();
   }
 
   function wake() {
@@ -214,6 +233,7 @@ export function createHud({ enabled, world, read, inCab, topSpeed, trainLength, 
   };
   press(el.photo, () => { onGesture(); setPhoto(true); });
   press(el.sound, () => { sound.toggle(); syncSound(); });
+  press(el.stops, () => { if (stops) { stops.toggle(); syncStops(); } });
 
   return {
     update(now) {

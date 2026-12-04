@@ -123,6 +123,8 @@ export async function create(ctx) {
     },
     onJump() { engine?.jump(); },
     onCut(id) { engine?.cut(id); },
+    /** The departure call, ten seconds before a station stop is given up. */
+    onDeparture() { engine?.whistle('station', 0.2); },
     toggleMute() {
       // If M was the very first key, the player is asking for sound, not for silence.
       if (!muted && performance.now() - unlockedAt < GESTURE_MS) {

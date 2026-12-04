@@ -69,6 +69,7 @@
     .gl-buttons button:active { transform: translateY(1px); background: rgba(217, 181, 110, 0.26); }
     .gl-buttons button:focus-visible { outline: 2px solid var(--gl-gold); outline-offset: 3px; }
     .gl-buttons button:disabled { opacity: 0.4; cursor: default; }
+    .gl-buttons button[aria-pressed="true"] { color: #f0d697; border-color: var(--gl-gold); background: rgba(217, 181, 110, 0.16); }
     .gl-buttons svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round;
                       filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6)); }
     .gl-buttons button::after { content: attr(data-tip); position: absolute; left: 0; bottom: calc(100% + 9px); white-space: nowrap; font: 400 12px/1 var(--gl-sans);
@@ -262,7 +263,7 @@
       <div class="ld-stage" aria-live="polite">Lighting the boiler</div>
     </div>
     <div class="ld-hint">
-      <span class="ld-keys">C driver&#39;s cab &nbsp;·&nbsp; D director &nbsp;·&nbsp; 1–5 cameras &nbsp;·&nbsp; drag to look &nbsp;·&nbsp; W / S speed &nbsp;·&nbsp; H photo mode &nbsp;·&nbsp; M sound</span>
+      <span class="ld-keys">C driver&#39;s cab &nbsp;·&nbsp; D director &nbsp;·&nbsp; 1–5 cameras &nbsp;·&nbsp; drag to look &nbsp;·&nbsp; W / S speed &nbsp;·&nbsp; T station stops &nbsp;·&nbsp; H photo mode &nbsp;·&nbsp; M sound</span>
       <span class="ld-keys">Once aboard, your first click or key turns the sound on</span>
       <span class="ld-touch">Drag to look around. Once aboard, tap for sound.</span>
     </div>

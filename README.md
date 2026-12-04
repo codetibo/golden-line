@@ -64,11 +64,15 @@ pushed. The build fails if the page references an external script or stylesheet.
 | **W** / **S** | Faster / slower, from a standstill to 130 km/h. It cruises at 65 |
 | **H** or the camera button | Photo mode, which hides the interface. Click, tap, H or Esc brings it back |
 | **M** or the speaker button | Sound on and off |
+| **T** or the clock button | Station stops: the train draws up at each platform, stands for a minute, then pulls away again |
 | **?** | Show the keys again |
 
 Manual mode shows the time and weather, the next station and its distance, and the speed. The
-weather text describes the sky on screen; there is no weather simulation behind it. On a touch
-screen you can drag to look and use the two buttons, but changing camera or speed needs a keyboard.
+weather text describes the sky on screen; there is no weather simulation behind it. With station
+stops on (**T** or the clock button) the train draws up at every platform, stands for a minute and
+pulls away again, whistling ten seconds before it goes; **W** still takes over between stations.
+On a touch screen you can drag to look and use the buttons, but changing camera or speed needs a
+keyboard.
 
 | URL option | Effect |
 |---|---|

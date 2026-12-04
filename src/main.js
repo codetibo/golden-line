@@ -19,6 +19,7 @@ import { createWorld } from './world/world.js';
 import { createStreamer } from './world/streamer.js';
 import { SEED, START_Z } from './world/config.js';
 import { createConsist } from './train/consist.js';
+import { createStationStop } from './train/station-stop.js';
 import { createShots } from './camera/shots.js';
 import { createCameraman } from './camera/cameraman.js';
 import { createControls } from './ui/controls.js';
@@ -94,6 +95,11 @@ async function boot() {
   const world = createWorld(SEED);
   const { track } = world;
   const consist = createConsist(track);
+  const stationStop = createStationStop(world, {
+    cruise: CRUISE,
+    // Ten seconds before pulling away, the driver sounds the departure call.
+    onWhistle: () => modules.audio?.onDeparture?.(),
+  });
   const origin = createOrigin();
   const streamer = createStreamer(world);
   const terrainMaterial = createTerrainMaterial({ textures, atmosphere });
@@ -157,6 +163,13 @@ async function boot() {
     state.time += dt;
     const throttle = controls?.throttle ?? 0;
     if (throttle) state.speed = clamp(state.speed + throttle * 7.5 * dt, 0, MAX_SPEED);
+
+    // With station stops on, the platform takes the speed while the engine draws up, stands and pulls away.
+    // Composed and directed shots are left alone, so their timing is kept to the frame.
+    if (!state.manualDrive && !cameraman.director) {
+      const held = stationStop.update(dt, state.sFront, state.speed);
+      if (held !== null) state.speed = held;
+    }
 
     cameraman.update(camContext(), dt);
     state.sFront += state.speed * dt;
@@ -334,6 +347,7 @@ async function boot() {
     },
     onDirector: () => cameraman.setDirector(camContext(), !cameraman.director),
     onMute: () => audio.toggleMute?.() ?? false,
+    onStops: () => stationStop.toggle(),
     onLook: (dx, dy) => cameraman.addLook(dx, dy),
     isDirector: () => cameraman.director,
     isPhoto: () => hud.photo,
@@ -345,6 +359,10 @@ async function boot() {
     world,
     topSpeed: MAX_SPEED,
     trainLength: consist.length,
+    stops: {
+      on: () => stationStop.enabled,
+      toggle: () => { stationStop.toggle(); return stationStop.enabled; },
+    },
     onGesture: () => audio.start?.(),
     read: () => ({
       t: tod.t, stars: tod.params.stars, sFront: state.sFront, speed: state.speed,
@@ -472,7 +490,7 @@ async function boot() {
         cuts: perf.cuts, jumps: perf.jumps, drawCalls: perf.drawCalls, triangles: perf.triangles, worst,
       };
     },
-    modules, world, consist, scene, camera, renderer, post, atmosphere, lighting, tod, cameraman, streamer,
+    modules, world, consist, stationStop, scene, camera, renderer, post, atmosphere, lighting, tod, cameraman, streamer,
   });
   cameraman.on('jump', () => { if (perf.on) perf.jumps++; });
   // Frame-by-frame rendering of the film (tools/render-video.mjs); idle unless that tool asks for it.
