@@ -162,7 +162,9 @@ async function boot() {
   function step(dt) {
     state.time += dt;
     const throttle = controls?.throttle ?? 0;
-    if (throttle) state.speed = clamp(state.speed + throttle * 7.5 * dt, 0, MAX_SPEED);
+    // Inside the approach to a platform the draw-up has the speed, so the throttle cannot add to it.
+    const drawing = !state.manualDrive && !cameraman.director && stationStop.holdsSpeed;
+    if (throttle && !drawing) state.speed = clamp(state.speed + throttle * 7.5 * dt, 0, MAX_SPEED);
 
     // With station stops on, the platform takes the speed while the engine draws up, stands and pulls away.
     // Composed and directed shots are left alone, so their timing is kept to the frame.

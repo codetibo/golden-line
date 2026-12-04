@@ -2,14 +2,15 @@
 // and pulls away again. It takes the speed only while a stop is in hand; between stations the throttle
 // works exactly as before.
 
-const BRAKE = 0.7;     // service braking, m/s²
-const PULL = 0.6;      // and the same weight pulling away again
-const CREEP = 0.5;     // the last few metres onto the platform are taken at this crawl, m/s
-const DRAW_UP = 6;     // the front buffer draws up this far short of the middle of the platform, metres
-const DWELL = 60;      // the minute at the platform, seconds
-const WHISTLE = 10;    // the driver sounds the departure call this long before the brakes come off, seconds
-const STOPPED = 0.05;  // close enough to the mark to call the engine stopped, metres
-const ROOM = 40;       // spare line beyond the braking distance before a station is taken on, metres
+const APPROACH = 500;   // the brakes come on this far before the stop mark, metres
+const EASE = 0.62;      // the draw-up runs down along d / APPROACH to this power: the brake is at its firmest
+                        // as it comes on and eases away towards the mark, so the engine rolls to a stand
+const PULL = 0.6;       // the weight pulling away again, m/s²
+const DRAW_UP = 6;      // the front buffer draws up this far short of the middle of the platform, metres
+const DWELL = 60;       // the minute at the platform, seconds
+const WHISTLE = 10;     // the driver sounds the departure call this long before the brakes come off, seconds
+const STOPPED = 0.05;   // close enough to the mark to call the engine stopped, metres
+const ROOM = 40;        // spare line beyond the approach before a station is taken on, metres
 
 export function createStationStop({ layout, terrain, track }, { cruise = 18, onWhistle = null } = {}) {
   let on = false;
@@ -30,13 +31,20 @@ export function createStationStop({ layout, terrain, track }, { cruise = 18, onW
     ahead = null;
   }
 
-  /** The first station with enough line left in front of it for the speed the engine is carrying. */
-  function nextStation(sFront, speed) {
+  /** The speed the draw-up wants with d metres still to run. */
+  function drawUpSpeed(d) {
+    if (d >= APPROACH) return running;
+    return d <= 0 ? 0 : running * Math.pow(d / APPROACH, EASE);
+  }
+
+  /** The first station with the whole approach left in front of it. */
+  function nextStation(sFront) {
     if (ahead && ahead.s - sFront > -400 && Math.abs(sFront - before) < 300) {
       before = sFront;
       return ahead;
     }
-    const room = Math.max(80, (speed * speed) / (2 * BRAKE) + ROOM);
+    // The whole approach must lie ahead, so the brakes are never wanted the moment the platform is taken on.
+    const room = APPROACH + ROOM;
     let seg = layout.nextOfType('town', track.zOfS(sFront) - 60);
     for (;;) {
       const station = terrain.features(seg).plan.station;
@@ -62,26 +70,27 @@ export function createStationStop({ layout, terrain, track }, { cruise = 18, onW
     lastS = sFront;
     if (!on) return null;
     if (!stop) {
-      stop = nextStation(sFront, speed);
+      stop = nextStation(sFront);
       phase = 'brake';
       running = Math.max(cruise, speed);
     }
 
     if (phase === 'brake') {
       const d = stop.s - sFront;
-      if (d <= CREEP * dt + STOPPED) {
+      if (d <= STOPPED) {
         phase = 'dwell';
         waiting = 0;
         sounded = false;
         return 0;
       }
-      // The curve brings the engine to a stand exactly on the mark. Away from the platform it lies above
-      // the running speed and has no say; near it the engine is held to it, however hard it is driven.
-      const desired = Math.min(Math.sqrt(2 * BRAKE * d), running);
-      const next = speed < desired
-        ? Math.min(desired, speed + PULL * dt)   // rolling up to it, e.g. after the mode is switched on at rest
-        : Math.max(desired, speed - BRAKE * dt); // and braking onto it
-      return Math.max(next, Math.min(CREEP, desired + CREEP));
+      // Hold the engine to the draw-up: line speed until the brakes are due, then a run down that is at its
+      // firmest the moment the brake comes on and eases away towards the mark. Asking for the speed twice
+      // allows for the travel of this frame, so the last one comes to a stand on the mark rather than
+      // throwing away whatever speed was left there.
+      const want = drawUpSpeed(d - drawUpSpeed(d) * dt);
+      return speed < want
+        ? Math.min(want, speed + PULL * dt)   // rolling up to it, e.g. after the mode is switched on at rest
+        : want;                               // and the platform has the speed once it is on the draw-up
     }
 
     if (phase === 'dwell') {
@@ -106,6 +115,8 @@ export function createStationStop({ layout, terrain, track }, { cruise = 18, onW
 
   return {
     update,
+    /** True while the engine is inside the approach: the platform, not the throttle, has the speed. */
+    get holdsSpeed() { return on && !!stop && phase === 'brake' && stop.s - lastS <= APPROACH; },
     get enabled() { return on; },
     setEnabled(value) {
       on = !!value;
