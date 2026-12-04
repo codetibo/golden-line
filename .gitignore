@@ -7,3 +7,5 @@ refs/
 
 *.mp4
 stills/
+.agents
+skills-lock.json

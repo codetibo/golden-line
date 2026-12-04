@@ -20,6 +20,7 @@ export function createStationStop({ layout, terrain, track }, { cruise = 18, onW
   let running = cruise; // the speed the engine was making when it began to brake
   let ahead = null;     // the next platform, kept until the train has left it
   let before = NaN;     // where the engine was when that platform was looked up
+  let approachEntered = false; // whether the draw-up has begun for the stop in hand
   let lastS = NaN;
   let sounded = false;  // the departure call has been given for the stop in hand
 
@@ -29,6 +30,7 @@ export function createStationStop({ layout, terrain, track }, { cruise = 18, onW
     waiting = 0;
     sounded = false;
     ahead = null;
+    approachEntered = false;
   }
 
   /** The speed the draw-up wants with d metres still to run. */
@@ -73,10 +75,22 @@ export function createStationStop({ layout, terrain, track }, { cruise = 18, onW
       stop = nextStation(sFront);
       phase = 'brake';
       running = Math.max(cruise, speed);
+      approachEntered = false;
     }
 
     if (phase === 'brake') {
       const d = stop.s - sFront;
+      // Far out on the approach the line is still free: the throttle works and the speed is not held.
+      // running tracks whatever the engine is making, so the draw-up begins from that speed.
+      if (d > APPROACH) {
+        running = Math.max(cruise, speed);
+        approachEntered = false;
+        return null;
+      }
+      if (!approachEntered) {
+        approachEntered = true;
+        running = Math.max(cruise, speed);
+      }
       if (d <= STOPPED) {
         phase = 'dwell';
         waiting = 0;
