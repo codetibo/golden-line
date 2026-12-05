@@ -6,6 +6,7 @@ import { clamp } from '../core/math.js';
 
 const ROTATION = ['drone', 'trackside', 'bridge', 'interior', 'tunnel', 'drone', 'trackside', 'interior'];
 const MAX_WAIT = 7;   // seconds to wait for the destination to stream in before giving up
+const STANDING = 0.5; // m/s below which the ride counts as standing at a platform
 
 export function createCameraman({ camera, shots, streamer, world, seed = 11 }) {
   const rng = new Rng(seed);
@@ -21,6 +22,7 @@ export function createCameraman({ camera, shots, streamer, world, seed = 11 }) {
   let director = false;
   let plan = null;         // director: next shot { id, teleport: s|null }
   let pending = null;      // a jump that is waiting for the world to arrive
+  let wantLater = null;    // a shot of a place, asked for while the train stood: taken once it is under way
   let rotationAt = 0;
   let cutCount = 0;
   const listeners = { cut: [], jump: [] };
@@ -104,13 +106,14 @@ export function createCameraman({ camera, shots, streamer, world, seed = 11 }) {
     truePosition,
     on(event, fn) { listeners[event].push(fn); },
 
-    start(ctx, id, opts) { begin(ctx, id, { ...opts, force: true }); },
+    start(ctx, id, opts) { wantLater = null; begin(ctx, id, { ...opts, force: true }); },
 
     setDirector(ctx, on) {
       director = on;
       plan = null;
       if (on) {
         pending = null;
+        wantLater = null;
         rotationAt = 0;
         const id = nextInRotation();
         if (id !== rigId) cutTo(ctx, id);
@@ -123,11 +126,20 @@ export function createCameraman({ camera, shots, streamer, world, seed = 11 }) {
       director = false;
       plan = null;
       pending = null;
+      // A camera change never tows a standing train away from where it stands: the platform would be lost,
+      // and a stop given up at a stand would leave the ride parked. A view of a place on the line (a viaduct,
+      // a tunnel mouth) waits until the train is under way again; every other view is taken here and now.
+      if (ctx.speed < STANDING && !shots.list[id].fits(ctx)) {
+        wantLater = shots.list[id].needsSite ? id : null;
+        if (!wantLater) begin(ctx, id, { force: true });
+        return;
+      }
+      wantLater = null;
       cutTo(ctx, id);
     },
 
     /** Used by the capture tools to compose an exact shot. */
-    compose(ctx, id, opts) { director = false; pending = null; plan = null; begin(ctx, id, { ...opts, force: true }); },
+    compose(ctx, id, opts) { director = false; pending = null; plan = null; wantLater = null; begin(ctx, id, { ...opts, force: true }); },
 
     addLook(dx, dy) {
       if (!rig || director) return;
@@ -154,6 +166,12 @@ export function createCameraman({ camera, shots, streamer, world, seed = 11 }) {
         }
       }
       elapsed += dt;
+      // The place a camera asked for while the train stood can be had now that she is under way.
+      if (wantLater && !pending && ctx.speed >= STANDING) {
+        const id = wantLater;
+        wantLater = null;
+        cutTo(ctx, id);
+      }
       if (director && !pending) {
         if (!plan && elapsed > 0.6) makePlan(ctx);
         if (elapsed >= duration) directorCut(ctx);

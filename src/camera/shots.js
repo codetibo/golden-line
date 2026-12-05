@@ -290,6 +290,7 @@ export function createShots({ world, consist }) {
 
   const bridge = {
     id: 'bridge', label: 'Viaduct', minTime: 7.5, maxTime: 10,
+    needsSite: true,   // a view of a viaduct: it can only be had by taking the train to one
     fits: (c) => !!viaductNear(c.sFront),
     entry: (s0) => s0 + 120,
     place(c) {
@@ -494,6 +495,7 @@ export function createShots({ world, consist }) {
 
   const tunnel = {
     id: 'tunnel', label: 'Out of the tunnel', minTime: 8.2, maxTime: 9.6,
+    needsSite: true,   // a view of a tunnel mouth: it can only be had by taking the train to one
     fits(c) {
       const hit = tunnelExitNear(c.sFront);
       if (!hit || c.speed < 3) return false;

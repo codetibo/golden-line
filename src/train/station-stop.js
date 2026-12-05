@@ -66,9 +66,16 @@ export function createStationStop({ layout, terrain, track }, { cruise = 18, onW
    * is in hand, or null when the ride's own throttle is to be left alone.
    */
   function update(dt, sFront, speed) {
-    // A composed shot can carry the train elsewhere; there is no stop in hand on the new stretch of line.
+    // A composed shot or a director cut can carry the train elsewhere; there is no stop in hand on the new
+    // stretch of line. The stop is given up, and the ride is set going again at the speed it was making
+    // before the brakes came on: a camera must never leave her standing, or crawling, out in the open.
     // The ride itself never covers more than speed * dt in a frame, however fast the clock is running.
-    if (Math.abs(sFront - lastS) > speed * dt * 1.5 + 5) release();
+    if (Math.abs(sFront - lastS) > speed * dt * 1.5 + 5) {
+      const carry = on && stop ? Math.max(cruise, running) : null;
+      release();
+      lastS = sFront;
+      if (carry !== null) return carry;
+    }
     lastS = sFront;
     if (!on) return null;
     if (!stop) {
