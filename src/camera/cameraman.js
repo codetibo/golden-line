@@ -132,10 +132,11 @@ export function createCameraman({ camera, shots, streamer, world, seed = 11 }) {
       if (ctx.speed < STANDING && !shots.list[id].fits(ctx)) {
         wantLater = shots.list[id].needsSite ? id : null;
         if (!wantLater) begin(ctx, id, { force: true });
-        return;
+        return !!wantLater;   // a view of a place on the line is waiting for the departure
       }
       wantLater = null;
       cutTo(ctx, id);
+      return false;
     },
 
     /** Used by the capture tools to compose an exact shot. */

@@ -343,7 +343,9 @@ async function boot() {
     element: canvas,
     hud: HUD,
     onGesture: () => audio.start?.(),
-    onSelect: (id) => cameraman.select(camContext(), id),
+    // A view of a place on the line, asked for while the engine stands at a platform, waits for the
+    // departure: the note line says so in place of the camera's name.
+    onSelect: (id) => (cameraman.select(camContext(), id) ? `${shots.list[id].label} waits for departure` : null),
     onCab: () => {
       const into = cameraman.targetId !== 'cab';
       cameraman.select(camContext(), into ? 'cab' : 'drone');

@@ -52,7 +52,8 @@ export function createControls({ element, hud, onGesture, onSelect, onCab, onDir
     else if (e.code === 'KeyM') { const muted = onMute(); reveal(muted ? 'Sound off' : 'Sound on', 2); }
     else if (e.code === 'KeyT') { const on = onStops(); reveal(on ? 'Station stops on' : 'Station stops off', 2.5); }
     else if (e.code === 'KeyQ') { const on = onQuality?.(); reveal(on ? 'Low quality on' : 'Low quality off', 2.5); }
-    else if (SHOT_KEYS[e.code]) { onSelect(SHOT_KEYS[e.code]); syncDirector(); reveal(SHOT_NAMES[SHOT_KEYS[e.code]]); }
+    // A view of a place that had to wait for the departure says so instead of its name.
+    else if (SHOT_KEYS[e.code]) { const id = SHOT_KEYS[e.code]; const note = onSelect(id); syncDirector(); reveal(note ?? SHOT_NAMES[id]); }
   });
   addEventListener('keyup', (e) => held.delete(e.code));
   addEventListener('blur', () => { held.clear(); dragging = false; });

@@ -9,6 +9,8 @@ import { hashFloat } from '../core/rng.js';
 
 const f = {};
 const p = new THREE.Vector3();
+const probeA = new THREE.Vector3(), probeB = new THREE.Vector3();
+const STANDING = 0.5;   // m/s below which the engine counts as standing at a platform
 
 export function createShots({ world, consist }) {
   const { track, terrain, layout, noise } = world;
@@ -34,6 +36,37 @@ export function createShots({ world, consist }) {
   function canopyAt(z) {
     const b = terrain.biomeAt(z);
     return Math.max(b.pine, b.tunnel * 0.8) * 13;
+  }
+
+  /** The station whose platform the front buffer is standing in, or null. */
+  function stationAt(s) {
+    const z = track.zOfS(s);
+    for (const seg of layout.inRange(z - 160, z + 160)) {
+      if (seg.type !== 'town') continue;
+      const st = terrain.features(seg).plan.station;
+      const half = st.platformLen / 2;
+      if (s > track.sOfZ(st.zc - half) && s < track.sOfZ(st.zc + half)) return st;
+    }
+    return null;
+  }
+
+  // The platform in hand while the engine stands, looked up again only after it has moved a little.
+  let platformSeen = { at: NaN, station: null };
+  function platformAt(s, speed) {
+    if (speed >= STANDING) return null;
+    if (!(Math.abs(s - platformSeen.at) < 25)) platformSeen = { at: s, station: stationAt(s) };
+    return platformSeen.station;
+  }
+
+  /**
+   * Which of a vehicle's two sides the platform is on: +1 for its own +x, -1 for the other. The point given
+   * is tried at both sides, and the one nearer the platform is the side to be on.
+   */
+  function platformSide(index, lx, ly, lz, station) {
+    const x = track.X(station.zc) + station.side * 4.6;
+    consist.localToWorld(index, lx, ly, lz, probeA);
+    consist.localToWorld(index, -lx, ly, lz, probeB);
+    return Math.abs(probeA.x - x) <= Math.abs(probeB.x - x) ? 1 : -1;
   }
 
   function nextSegment(type, z, accept) {
@@ -387,12 +420,24 @@ export function createShots({ world, consist }) {
       const zk = COACH.windowCentres[opts.bay ?? rng.int(2, 4)];
       const eye = new THREE.Vector3(), aim = new THREE.Vector3();
       const q = new THREE.Quaternion();
+      // Standing at a platform the seat looks out of the window onto the station: the near seat is taken on
+      // the platform side, and the platform, its lamps and the building beyond fill the frame.
+      let station = platformAt(c.sFront, c.speed);
+      let outward = station ? platformSide(CAMERA_COACH, side * 0.6, COACH.floorY + 1.25, zk + 0.9, station) : side;
+      let watch = station ? 1 : 0;
       return {
         look: { yaw: 2.3, pitch: 0.75 },
         interior: true,
         update(ctx, dt, t, out) {
           const u = smootherstep(0, 1, t / 11);
           const breathe = Math.sin(t * 0.55) * 0.012;
+          const platform = platformAt(ctx.sFront, ctx.speed);
+          if (platform) {
+            station = platform;
+            outward = platformSide(CAMERA_COACH, side * 0.6, COACH.floorY + 1.25, zk + 0.9, platform);
+          }
+          const turn = 1 - Math.exp(-dt / 0.6);
+          watch += ((platform ? 1 : 0) - watch) * turn;
           if (variant === 0) {
             // In the window seat: over the table to the sunlit chair facing, the country sliding by beside it.
             eye.set(side * (0.6 - 0.03 * u), COACH.floorY + 1.25 + breathe, zk + 0.9 - 0.12 * u);
@@ -402,6 +447,12 @@ export function createShots({ world, consist }) {
             // at a seated eye and looks nearly level, so the country and its sky fill the upper frame.
             eye.set(-side * (0.4 - 0.08 * u), COACH.floorY + 1.31 + breathe, zk + 0.8 - 0.12 * u);
             aim.set(side * 1.0, 2.295 + breathe * 0.5, zk - 0.62 + 0.12 * u);
+          }
+          if (watch > 0.001 && station) {
+            // This carriage stands at the rear end of the platform, so the station is ahead of the seat:
+            // lean to the back of the bay and look out and forward along the platform, through the glass.
+            eye.lerp(probeA.set(outward * 0.62, COACH.floorY + 1.27 + breathe, zk - 0.85), watch);
+            aim.lerp(probeB.set(outward * 5.7, 2.2 + breathe, zk + 8), watch);
           }
           consist.localToWorld(CAMERA_COACH, eye.x, eye.y, eye.z, out.position);
           consist.localToWorld(CAMERA_COACH, aim.x, aim.y, aim.z, out.target);
@@ -602,10 +653,23 @@ export function createShots({ world, consist }) {
     place: (c) => c.sFront,
     create(c, rng) {
       const seed = rng.range(0, 100);
+      // Waiting at a platform the driver stands on the platform side of the footplate and looks along the
+      // platform, so the station itself is in view while the engine stands there; under way, head out of
+      // his own side and eyes on the road, as ever.
+      let station = platformAt(c.sFront, c.speed);
+      let seat = station ? platformSide(0, CAB_EYE[0], CAB_EYE[1], CAB_EYE[2], station) * CAB_EYE[0] : CAB_EYE[0];
+      let watch = station ? 1 : 0;
+      const platform = new THREE.Vector3();
       return {
         look: { yaw: 2.4, pitch: 0.7 },
         update(ctx, dt, t, out) {
           const pace = Math.min(1, ctx.speed / 18);
+          // The head finds the platform side as the engine draws up, and turns to the station once it stands.
+          const at = platformAt(ctx.sFront, ctx.speed);
+          if (at) station = at;
+          const turn = 1 - Math.exp(-dt / 0.6);
+          seat += ((at ? platformSide(0, CAB_EYE[0], CAB_EYE[1], CAB_EYE[2], at) * CAB_EYE[0] : CAB_EYE[0]) - seat) * turn;
+          watch += ((at ? 1 : 0) - watch) * turn;
           // a knock from each joint, in step with the clack: the same arc positions the sound uses
           const past = (((ctx.sFront - CAB_AXLE) % RAIL_JOINT) + RAIL_JOINT) % RAIL_JOINT;
           const since = past / Math.max(3, ctx.speed);
@@ -614,9 +678,14 @@ export function createShots({ world, consist }) {
           const x = pace * (0.014 * noise.noise1(t * 0.85, seed) + 0.0025 * noise.noise1(t * 7.1, seed + 1));
           const y = pace * (0.008 * noise.noise1(t * 1.35, seed + 2) + 0.0025 * noise.noise1(t * 10.7, seed + 3)) + 0.007 * knock
             + 0.0015 * Math.sin(t * 1.7);
-          consist.localToWorld(0, CAB_EYE[0] + x, CAB_EYE[1] + y, CAB_EYE[2], out.position);
+          consist.localToWorld(0, seat + x, CAB_EYE[1] + y, CAB_EYE[2], out.position);
           // the head steadies itself: the aim follows only part of what the body does
           consist.localToWorld(0, CAB_AIM[0] + x * 0.4, CAB_AIM[1] + y * 0.4, CAB_AIM[2], out.target);
+          if (watch > 0.001 && station) {
+            // along the platform just ahead of the engine, on the station's side
+            consist.pointAlong(ctx.sFront, 4, station.side * 7.2, 2.9, platform);
+            out.target.lerp(platform, watch);
+          }
           out.up.set(0, 1, 0).applyQuaternion(consist.vehicles[0].quaternion);
           out.roll = pace * (0.0045 * noise.noise1(t * 0.7, seed + 4)) + 0.0012 * knock;
           out.fov = 58;
